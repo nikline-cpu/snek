@@ -1,0 +1,196 @@
+import pygame
+import sys
+from math import cos, sin, pi
+from random import uniform, randrange, choice
+
+
+# --- Initialize ---
+pygame.init()
+
+# --- Screen setup ---
+WIDTH, HEIGHT = 1200, 800
+CELL_SIZE = 2  # snake segment size
+screen = pygame.display.set_mode((WIDTH, HEIGHT))
+pygame.display.set_caption("Snake Game")
+
+# --- Colors ---
+BLACK = (0, 0, 0)
+GREEN = (0, 255, 0)
+RED = (255, 0, 0)
+GRAY = (40, 40, 40)
+WHITE = (255, 255, 255)
+ORANGE = (255, 165, 0)
+YELLOW = (255, 255, 0)
+
+# --- Game clock ---
+clock = pygame.time.Clock()
+FPS = 45
+
+# --- Grid toggle ---
+show_grid = False
+
+# --- Snake setup ---
+snake = [(100, 100), (80, 100), (60, 100)]
+direction = (CELL_SIZE, 0)  # moving right
+score = 0
+
+# --- Food setup ---
+def random_food():
+    x = random.randrange(0, WIDTH - CELL_SIZE, CELL_SIZE)
+    y = random.randrange(0, HEIGHT - CELL_SIZE, CELL_SIZE)
+    return (x, y)
+
+food = random_food()
+
+# --- Draw grid ---
+def draw_grid():
+    for x in range(0, WIDTH, CELL_SIZE):
+        pygame.draw.line(screen, GRAY, (x, 0), (x, HEIGHT))
+    for y in range(0, HEIGHT, CELL_SIZE):
+        pygame.draw.line(screen, GRAY, (0, y), (WIDTH, y))
+
+# --- Title screen ---
+def title_screen():
+    screen.fill(BLACK)
+    font = pygame.font.SysFont("consolas", 40)
+    sub_font = pygame.font.SysFont("consolas", 24)
+    title_text1 = font.render("Two-Pixel-Python:", True, GREEN)
+    title_text2 = sub_font.render("a Game in the Greater Snake Universe", True, GREEN)
+    prompt_text = pygame.font.SysFont("consolas", 20).render("Press ENTER to Start", True, WHITE)
+    
+    screen.blit(title_text1, (WIDTH//2 - title_text1.get_width()//2, HEIGHT//2 - 50))
+    screen.blit(title_text2, (WIDTH//2 - title_text2.get_width()//2, HEIGHT//2 - 15))
+    screen.blit(prompt_text, (WIDTH//2 - prompt_text.get_width()//2, HEIGHT//2 + 20))
+    pygame.display.flip()
+
+    waiting = True
+    while waiting:
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                pygame.quit()
+                sys.exit()
+            elif event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_RETURN:
+                    waiting = False
+
+# --- Game Over screen with nuclear explosion ---
+def game_over_screen(score, snake):
+    # Explosion effect parameters
+    explosion_particles = []
+    for segment in snake:
+        for _ in range(5):  # 5 particles per segment
+            angle = random.uniform(0, 2*math.pi)
+            speed = random.uniform(2, 8)
+            dx = math.cos(angle) * speed
+            dy = math.sin(angle) * speed
+            explosion_particles.append([segment[0], segment[1], dx, dy, random.randint(2, 5)])
+
+    # Run explosion animation
+    for frame in range(50):
+        screen.fill(BLACK)
+        for particle in explosion_particles:
+            particle[0] += particle[2]  # move x
+            particle[1] += particle[3]  # move y
+            particle[4] = max(0, particle[4] - 0.1)  # shrink
+            color = random.choice([RED, ORANGE, YELLOW])
+            if particle[4] > 0:
+                pygame.draw.circle(screen, color, (int(particle[0]), int(particle[1])), int(particle[4]))
+        pygame.display.flip()
+        clock.tick(FPS)
+
+    # Show funny Game Over message
+    screen.fill(BLACK)
+    font_big = pygame.font.SysFont("consolas", 50)
+    font_small = pygame.font.SysFont("consolas", 25)
+    messages = [
+        "Oops! You got snaked!",
+        "RIP Snake... 😢",
+        "Was that your best move? 😂",
+        "Snake.exe has stopped working!",
+        "Well, that escalated quickly!"
+    ]
+    msg = random.choice(messages)
+
+    title_text = font_big.render("GAME OVER", True, RED)
+    funny_text = font_small.render(msg, True, WHITE)
+    score_text = font_small.render(f"Final Score: {score}", True, GREEN)
+    prompt_text = font_small.render("Press ENTER to Restart or ESC to Quit", True, WHITE)
+
+    screen.blit(title_text, (WIDTH//2 - title_text.get_width()//2, HEIGHT//2 - 80))
+    screen.blit(funny_text, (WIDTH//2 - funny_text.get_width()//2, HEIGHT//2 - 20))
+    screen.blit(score_text, (WIDTH//2 - score_text.get_width()//2, HEIGHT//2 + 20))
+    screen.blit(prompt_text, (WIDTH//2 - prompt_text.get_width()//2, HEIGHT//2 + 60))
+    
+    pygame.display.flip()
+
+    waiting = True
+    while waiting:
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                pygame.quit()
+                sys.exit()
+            elif event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_RETURN:
+                    waiting = False
+                elif event.key == pygame.K_ESCAPE:
+                    pygame.quit()
+                    sys.exit()
+
+# --- Run title screen before game ---
+title_screen()
+
+# --- Main loop ---
+while True:
+    for event in pygame.event.get():
+        if event.type == pygame.QUIT:
+            pygame.quit()
+            sys.exit()
+        elif event.type == pygame.KEYDOWN:
+            if event.key == pygame.K_UP and direction != (0, CELL_SIZE):
+                direction = (0, -CELL_SIZE)
+            elif event.key == pygame.K_DOWN and direction != (0, -CELL_SIZE):
+                direction = (0, CELL_SIZE)
+            elif event.key == pygame.K_LEFT and direction != (CELL_SIZE, 0):
+                direction = (-CELL_SIZE, 0)
+            elif event.key == pygame.K_RIGHT and direction != (-CELL_SIZE, 0):
+                direction = (CELL_SIZE, 0)
+            elif event.key == pygame.K_g:
+                show_grid = not show_grid  # toggle grid
+
+    # --- Move snake ---
+    new_head = (snake[0][0] + direction[0], snake[0][1] + direction[1])
+    snake.insert(0, new_head)
+
+    # --- Check collisions ---
+    if (new_head[0] < 0 or new_head[0] >= WIDTH or
+        new_head[1] < 0 or new_head[1] >= HEIGHT or
+        new_head in snake[1:]):
+        game_over_screen(score, snake)
+        # Reset game after player presses ENTER
+        snake = [(100, 100), (80, 100), (60, 100)]
+        direction = (CELL_SIZE, 0)
+        score = 0
+        food = random_food()
+
+    # --- Eat food ---
+    if new_head == food:
+        score += 1
+        food = random_food()
+    else:
+        snake.pop()  # remove tail if not eating
+
+    # --- Draw everything ---
+    screen.fill(BLACK)
+    if show_grid:
+        draw_grid()
+    pygame.draw.rect(screen, RED, (*food, CELL_SIZE, CELL_SIZE))
+    for segment in snake:
+        pygame.draw.rect(screen, GREEN, (*segment, CELL_SIZE, CELL_SIZE))
+
+    # --- Score display ---
+    font = pygame.font.SysFont("consolas", 20)
+    text = font.render(f"Score: {score}", True, WHITE)
+    screen.blit(text, (10, 10))
+
+    pygame.display.flip()
+    clock.tick(FPS)
